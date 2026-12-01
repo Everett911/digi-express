@@ -5,6 +5,7 @@ import { cosineSimilarity } from "./cosine";
 
 const google = createGoogleGenerativeAI({ apiKey: process.env.GEMINI_API_KEY });
 const USE_TASK_TYPE = process.argv.includes("--task-type");
+const DIMENSIONS = process.argv.includes("--1536") ? 1536 : undefined;
 const model = google.embedding("gemini-embedding-001");
 
 type ProductVector = { name: string; vector: number[] };
@@ -15,7 +16,9 @@ async function main() {
     await readFile("scripts/embeddings/product-vectors.json", "utf8"),
   );
   const cases: EvalCase[] = JSON.parse(await readFile("scripts/embeddings/eval-set.json", "utf8"));
-
+  if (DIMENSIONS && !USE_TASK_TYPE) {
+    throw new Error("--1536 only works with --task-type");
+  }
   const names = rows.map((row) => row.name);
   for (const c of cases) {
     for (const name of c.expected) {
@@ -30,7 +33,9 @@ async function main() {
         await embedMany({
           model,
           values: names,
-          providerOptions: { google: { taskType: "RETRIEVAL_DOCUMENT" } },
+          providerOptions: {
+            google: { taskType: "RETRIEVAL_DOCUMENT", outputDimensionality: DIMENSIONS },
+          },
         })
       ).embeddings
     : rows.map((row) => row.vector);
@@ -38,10 +43,12 @@ async function main() {
   const { embeddings } = await embedMany({
     model,
     values: cases.map((c) => c.query),
-    providerOptions: USE_TASK_TYPE ? { google: { taskType: "RETRIEVAL_QUERY" } } : undefined,
+    providerOptions: USE_TASK_TYPE
+      ? { google: { taskType: "RETRIEVAL_QUERY", outputDimensionality: DIMENSIONS } }
+      : undefined,
   });
   console.log(USE_TASK_TYPE ? "mode: taskType " : "mode: no taskType");
-
+  console.log("dimensions:", embeddings[0].length);
   const recalls: number[] = [];
   cases.forEach((c, q) => {
     const top5 = rows
