@@ -26,3 +26,25 @@ export async function refreshProductEmbedding(id: string, name: string): Promise
     throw new Error(`No product with id ${id}`);
   }
 }
+
+export type ProductMatch = { id: string; name: string; distance: number };
+
+// Embeds a search query and returns the nearest products (smallest distance first).
+export async function searchProductsByMeaning(query: string, limit = 5): Promise<ProductMatch[]> {
+  const { embedding } = await embed({
+    model: google.embedding("gemini-embedding-001"),
+    value: query,
+    providerOptions: {
+      google: { taskType: "RETRIEVAL_QUERY", outputDimensionality: EMBEDDING_DIMENSIONS },
+    },
+    abortSignal: AbortSignal.timeout(EMBED_TIMEOUT_MS),
+  });
+  const vectorText = JSON.stringify(embedding);
+  return prisma.$queryRaw<ProductMatch[]>` 
+    SELECT "id", "name", "embedding" <=> ${vectorText}::vector AS distance
+    FROM "Product"
+    WHERE "embedding" IS NOT NULL
+    ORDER BY distance
+    LIMIT ${limit}
+    `;
+}
