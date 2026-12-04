@@ -67,7 +67,16 @@ Scripts in `scripts/embeddings/` test search by meaning before it goes into the 
 
 - **My own cosine similarity** (`cosine.ts`), tested against the AI SDK's version, including the zero-vector case.
 - **Keyword vs embedding search** on 50 product names: for "kitchen", keyword search finds nothing, and `gemini-embedding-001` finds 5 of 5 kitchen products.
-- **A 10-query evaluation** (`eval.ts`): recall@5 is 0.85 (17 of 20 expected products). With task types (`RETRIEVAL_DOCUMENT` / `RETRIEVAL_QUERY`) it scored 0.80, or 0.89 without one vague query, and the top 5 lists were cleaner. The pgvector search will use task types.
+- **A 10-query evaluation** (`eval.ts`): recall@5 is 0.85 (17 of 20 expected products). With task types (`RETRIEVAL_DOCUMENT` / `RETRIEVAL_QUERY`) it scored 0.80, or 0.89 without one vague query, and the top 5 lists were cleaner. The pgvector search below uses them.
+
+### Search by meaning with pgvector
+
+Product vectors now live in Postgres, next to the products.
+
+- **One migration** (`20261130030607_add_product_embedding`): turns on the pgvector extension, adds `Product.embedding vector(1536)` and an HNSW index for cosine distance. Prisma can't describe the index, so every new migration is made with `--create-only` and checked by hand.
+- **1536 numbers, not 3072:** pgvector's index works up to 2,000. On the 10-query evaluation, 1536 scored the same recall@5 as 3072 (0.80).
+- **Kept up to date:** creating or renaming a product in the admin re-embeds its name (`lib/ai/embeddings.ts`). If Gemini fails, the product is still saved and the error is logged.
+- **Search:** `searchProductsByMeaning()` embeds the query and sorts with pgvector's `<=>` (cosine distance). Try it with `scripts/embeddings/db-search.ts "something warm for winter"`. It isn't in the shop yet: it always returns 5 results, so it needs a distance threshold first.
 
 ## What I built
 
@@ -202,13 +211,14 @@ lib/                 server code: auth, Prisma, Stripe, email, data access
   ai/describe.ts     AI describe: the Zod schema and versioned prompts
   ai/retry.ts        retry with exponential backoff and jitter
   ai/pricing.ts      Gemini prices and cost estimates
+  ai/embeddings.ts   product vectors: re-embed on save, search by meaning (pgvector)
   db/                queries and server actions (cart, products, orders)
   checkout.ts        cart totals and order line building
   demo.ts            the read-only demo account
   rateLimit.ts       Postgres-backed rate limiter
 mcp/                 MCP server: tools, resources and prompts
 prisma/              schema and seed script
-scripts/             one-off scripts: prompt comparison, retry and price checks, embedding experiments
+scripts/             one-off scripts: prompt comparison, retry and price checks, embedding experiments and the vector backfill
 src/app/(main)/      storefront: home, products, checkout, orders, sign-in
 src/app/admin/       admin dashboard and its server actions
 src/app/api/         auth routes, chat, revalidation and the Stripe webhook

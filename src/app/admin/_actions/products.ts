@@ -7,6 +7,7 @@ import { revalidatePath, updateTag } from "next/cache";
 import { MAX_PRODUCT_IMAGES } from "@/src/schemas/products";
 import { assertAdmin } from "../_lib/auth";
 import { deleteProductImages, isImageFile, saveProductImage } from "@/lib/productImages";
+import { refreshProductEmbedding } from "@/lib/ai/embeddings";
 
 const fileSchema = z.instanceof(File, { message: "Required" });
 
@@ -90,8 +91,9 @@ export async function addProduct(prevState: unknown, formData: FormData) {
     data.image.slice(0, MAX_PRODUCT_IMAGES).map(saveProductImage),
   );
 
+  let productId: string;
   try {
-    await prisma.product.create({
+    const product = await prisma.product.create({
       data: {
         isAvailableForPurchase: false,
         name: data.name,
@@ -103,12 +105,19 @@ export async function addProduct(prevState: unknown, formData: FormData) {
         keywords: data.keywords,
         image: imagePaths,
       },
+      select: { id: true },
     });
+    productId = product.id;
   } catch (err) {
     console.error("prisma.product.create error:", err);
     return { error: (err as Error).message ?? String(err) };
   }
 
+  try {
+    await refreshProductEmbedding(productId, data.name);
+  } catch (err) {
+    console.error("refreshProductEmbedding error:", err);
+  }
   revalidateProducts();
   redirect("/admin/products");
 }
@@ -232,6 +241,13 @@ export async function updateProduct(id: string, prevState: unknown, formData: Fo
   } catch (err) {
     console.error("prisma.product.update error:", err);
     return { error: (err as Error).message ?? String(err) };
+  }
+  if (data.name !== product.name) {
+    try {
+      await refreshProductEmbedding(id, data.name);
+    } catch (err) {
+      console.error("refreshProductEmbedding error:", err);
+    }
   }
 
   // Only once the product points at its new photos, delete the old ones.
