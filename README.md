@@ -131,9 +131,7 @@ Context Protocol SDK · Gemini API · Vitest · GitHub Actions
 
 ## Tests
 
-42 unit tests cover checkout totals and order lines, cart validation, price
-mapping, the chat's tool-calling loop, the storefront MCP tools, the demo
-account rules and the cosine similarity used for embedding search. GitHub Actions runs the type check, lint, format check and
+49 unit tests cover checkout totals and order lines, cart validation, price mapping, the chat's tool-calling loop, the storefront MCP tools, the demo account rules, the cosine similarity used for embedding search and the AI cost estimates. GitHub Actions runs the type check, lint, format check and
 tests on every pull request and every push to `master`.
 
 ```bash
@@ -218,7 +216,7 @@ lib/                 server code: auth, Prisma, Stripe, email, data access
   rateLimit.ts       Postgres-backed rate limiter
 mcp/                 MCP server: tools, resources and prompts
 prisma/              schema and seed script
-scripts/             one-off scripts: prompt comparison, retry and price checks, embedding experiments and the vector backfill
+scripts/             one-off scripts: prompt comparison, a retry check, embedding experiments and the vector backfill
 src/app/(main)/      storefront: home, products, checkout, orders, sign-in
 src/app/admin/       admin dashboard and its server actions
 src/app/api/         auth routes, chat, revalidation and the Stripe webhook
