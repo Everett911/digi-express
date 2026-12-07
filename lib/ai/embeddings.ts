@@ -39,6 +39,15 @@ export async function searchProductsByMeaning(query: string, limit = 5): Promise
     },
     abortSignal: AbortSignal.timeout(EMBED_TIMEOUT_MS),
   });
+
+  return searchProductsByVector(embedding, limit);
+}
+
+// Returns the products nearest to a query vector (smallest distance first). 0 Gemini requests.
+export async function searchProductsByVector(
+  embedding: number[],
+  limit = 5,
+): Promise<ProductMatch[]> {
   const vectorText = JSON.stringify(embedding);
   return prisma.$queryRaw<ProductMatch[]>` 
     SELECT "id", "name", "embedding" <=> ${vectorText}::vector AS distance
