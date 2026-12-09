@@ -37,22 +37,23 @@ async function main() {
   const recalls: number[] = [];
   for (let i = 0; i < cases.length; i++) {
     const c = cases[i];
-    const top5 = await searchProductsByVector(embeddings[i]);
+    const matches = await searchProductsByVector(embeddings[i]);
 
     if (c.expected.length === 0) {
+      const top = matches.length > 0 ? matches[0].distance.toFixed(3) : "none";
       console.log(
-        `\n"${c.query}" should find nothing: top distance ${top5[0].distance.toFixed(3)}`,
+        `\n"${c.query}" should find nothing: kept ${matches.length}, top distance ${top}`,
       );
     } else {
-      const found = c.expected.filter((name) => top5.some((match) => match.name === name));
+      const found = c.expected.filter((name) => matches.some((match) => match.name === name));
       const recall = found.length / c.expected.length;
       recalls.push(recall);
       console.log(
-        `\n"${c.query}" recall@5 ${found.length}/${c.expected.length} = ${recall.toFixed(2)}`,
+        `\n"${c.query}" recall@5 ${found.length}/${c.expected.length} = ${recall.toFixed(2)}, kept ${matches.length}`,
       );
     }
 
-    for (const match of top5) {
+    for (const match of matches) {
       const mark = c.expected.includes(match.name) ? "✓" : " ";
       console.log(` ${mark} ${match.distance.toFixed(3)} ${match.name}`);
     }
