@@ -47,7 +47,7 @@ export async function searchProductsByMeaning(query: string, limit = 5): Promise
 export async function searchProductsByVector(
   embedding: number[],
   limit = 5,
-  maxDistance = 0.42,
+  maxDistance = 0.4,
 ): Promise<ProductMatch[]> {
   const vectorText = JSON.stringify(embedding);
   return prisma.$queryRaw<ProductMatch[]>` 

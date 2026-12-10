@@ -3,6 +3,7 @@ import { cache } from "@/lib/cache";
 import type { Prisma, Product } from "@prisma/client";
 import { mapPriceGroupsToPrisma, PRICE_GROUPS, priceGroupToRange } from "@/lib/utils/priceMapper";
 import { searchProducts } from "../utils/productSearch";
+import { searchProductsByMeaning } from "../ai/embeddings";
 
 export const getNewestProducts = cache(
   async (): Promise<Product[]> => {
@@ -114,9 +115,15 @@ async function fetchProductsFromDb(
   // Ranked IDs from the text search; null means "no search, don't rank".
   const search = searchQuery ? await searchProducts(searchQuery) : null;
   const correctedQuery = search?.correctedQuery ?? null;
+  let searchIds: string[] = search?.ids ?? [];
   if (search) {
-    if (search.ids.length === 0) return { products: [], correctedQuery };
-    conditions.push({ id: { in: search.ids } });
+    if (searchIds.length === 0) {
+      // keyword search + "did you mean" found nothing: search by meaning
+      const matches = await searchProductsByMeaning(searchQuery);
+      searchIds = matches.map((match) => match.id);
+    }
+    if (searchIds.length === 0) return { products: [], correctedQuery };
+    conditions.push({ id: { in: searchIds } });
   }
   if (sizes.length > 0) conditions.push({ size: { hasSome: sizes } });
   if (colors.length > 0) conditions.push({ color: { hasSome: colors } });
@@ -159,7 +166,7 @@ async function fetchProductsFromDb(
   // Keep search relevance order unless the shopper picked a sort.
   if (!search || sort) return { products, correctedQuery };
 
-  const rank = new Map(search.ids.map((id, index) => [id, index]));
+  const rank = new Map(searchIds.map((id, index) => [id, index]));
   products.sort((a, b) => rank.get(a.id)! - rank.get(b.id)!);
   return { products, correctedQuery };
 }
@@ -180,7 +187,7 @@ export async function getProducts(
     },
     // Bump the version when the filtering logic or result shape changes,
     // so old cache entries are skipped.
-    ["products", "search", "v6", normalizedQuery, serializedKey],
+    ["products", "search", "v8", normalizedQuery, serializedKey],
     {
       revalidate: 60 * 60 * 24,
       tags: ["products"],
