@@ -5,6 +5,10 @@ import { mapPriceGroupsToPrisma, PRICE_GROUPS, priceGroupToRange } from "@/lib/u
 import { searchProducts } from "../utils/productSearch";
 import { searchProductsByMeaning } from "../ai/embeddings";
 
+// Thrown when the paid meaning search fails (Genimi quota, timeout, bad key)
+class MeaningSearchError extends Error {
+  name = "MeaningSearchError";
+}
 export const getNewestProducts = cache(
   async (): Promise<Product[]> => {
     return prisma.product.findMany({
@@ -54,6 +58,7 @@ export type ProductListResult = {
   products: Product[];
   // Set when the search corrected a misspelling, e.g. "snekers" -> "sneaker".
   correctedQuery: string | null;
+  searchFailed?: boolean;
 };
 
 const DEPARTMENTS = [
@@ -119,8 +124,12 @@ async function fetchProductsFromDb(
   if (search) {
     if (searchIds.length === 0) {
       // keyword search + "did you mean" found nothing: search by meaning
-      const matches = await searchProductsByMeaning(searchQuery);
-      searchIds = matches.map((match) => match.id);
+      try {
+        const matches = await searchProductsByMeaning(searchQuery);
+        searchIds = matches.map((match) => match.id);
+      } catch (error) {
+        throw new MeaningSearchError("Meaning search failed", { cause: error });
+      }
     }
     if (searchIds.length === 0) return { products: [], correctedQuery };
     conditions.push({ id: { in: searchIds } });
@@ -181,18 +190,24 @@ export async function getProducts(
 
   const serializedKey = JSON.stringify(resolvedParams, Object.keys(resolvedParams).sort());
 
-  return cache(
-    async (): Promise<ProductListResult> => {
-      return fetchProductsFromDb(normalizedQuery, resolvedParams);
-    },
-    // Bump the version when the filtering logic or result shape changes,
-    // so old cache entries are skipped.
-    ["products", "search", "v8", normalizedQuery, serializedKey],
-    {
-      revalidate: 60 * 60 * 24,
-      tags: ["products"],
-    },
-  )();
+  try {
+    return await cache(
+      async (): Promise<ProductListResult> => {
+        return fetchProductsFromDb(normalizedQuery, resolvedParams);
+      },
+      // Bump the version when the filtering logic or result shape changes,
+      // so old cache entries are skipped.
+      ["products", "search", "v8", normalizedQuery, serializedKey],
+      {
+        revalidate: 60 * 60 * 24,
+        tags: ["products"],
+      },
+    )();
+  } catch (error) {
+    if (!(error instanceof MeaningSearchError)) throw error;
+    console.error(error);
+    return { products: [], correctedQuery: null, searchFailed: true };
+  }
 }
 
 export type FilterOption = { value: string; count: number };
