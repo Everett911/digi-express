@@ -76,7 +76,11 @@ Product vectors now live in Postgres, next to the products.
 - **One migration** (`20261130030607_add_product_embedding`): turns on the pgvector extension, adds `Product.embedding vector(1536)` and an HNSW index for cosine distance. Prisma can't describe the index, so every new migration is made with `--create-only` and checked by hand.
 - **1536 numbers, not 3072:** pgvector's index works up to 2,000. On the 10-query evaluation, 1536 scored the same recall@5 as 3072 (0.80).
 - **Kept up to date:** creating or renaming a product in the admin re-embeds its name (`lib/ai/embeddings.ts`). If Gemini fails, the product is still saved and the error is logged.
-- **Search:** `searchProductsByMeaning()` embeds the query and sorts with pgvector's `<=>` (cosine distance). Try it with `scripts/embeddings/db-search.ts "something warm for winter"`. It isn't in the shop yet: it always returns 5 results, so it needs a distance threshold first.
+- **Search:** `searchProductsByMeaning()` embeds the query and sorts with pgvector's `<=>` (cosine distance). It keeps only available products closer than 0.40. Try it with `scripts/embeddings/db-search.ts "something warm for winter"`.
+- **In the shop, as a fallback:** `/products?search=` tries keyword search first, then the free "did you mean" fix. Only when both find nothing does it search by meaning (1 Gemini request per new query; results are cached), so "something warm for winter" finds products even though no product name contains those words.
+- **Evaluated on the real products** (`scripts/embeddings/db-eval.ts`, 13 queries): recall@5 is 0.83 on the 10 queries that have right answers, and the 3 queries with no right answer return nothing. Lowering the threshold from 0.42 to 0.40 cost recall (0.95 → 0.83) but stopped "asdfgh" from matching 3 products.
+- **Hybrid search tested, not shipped:** merging keyword and vector results with Reciprocal Rank Fusion (`lib/utils/rrf.ts`) also scored 0.83. Keyword search needs every word to match, so it found nothing for the 2 queries that failed. Hybrid would cost a Gemini request on every search for no gain, so the shop keeps the fallback.
+- **If Gemini fails** (quota, timeout, bad key), the page shows "No items found" with a note instead of an error page. The failure isn't cached, so the next search tries again.
 
 ## What I built
 
@@ -131,7 +135,7 @@ Context Protocol SDK · Gemini API · Vitest · GitHub Actions
 
 ## Tests
 
-49 unit tests cover checkout totals and order lines, cart validation, price mapping, the chat's tool-calling loop, the storefront MCP tools, the demo account rules, the cosine similarity used for embedding search and the AI cost estimates. GitHub Actions runs the type check, lint, format check and
+52 unit tests cover checkout totals and order lines, cart validation, price mapping, the chat's tool-calling loop, the storefront MCP tools, the demo account rules, the cosine similarity used for embedding search, the RRF merge used by the hybrid search evaluation and the AI cost estimates. GitHub Actions runs the type check, lint, format check and
 tests on every pull request and every push to `master`.
 
 ```bash
@@ -214,6 +218,7 @@ lib/                 server code: auth, Prisma, Stripe, email, data access
   checkout.ts        cart totals and order line building
   demo.ts            the read-only demo account
   rateLimit.ts       Postgres-backed rate limiter
+  utils/rrf.ts       hybrid search: merges ranked id lists (RRF)
 mcp/                 MCP server: tools, resources and prompts
 prisma/              schema and seed script
 scripts/             one-off scripts: prompt comparison, a retry check, embedding experiments and the vector backfill

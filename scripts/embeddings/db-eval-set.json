@@ -1,0 +1,50 @@
+[
+  { "query": "kitchen", "expected": ["Non Stick Cooking Ware Set"] },
+  {
+    "query": "sunglasses",
+    "expected": ["Clubmaster-Style Sunglass", "Retro Sunglasses With Gold Accents"]
+  },
+  {
+    "query": "jacket for winter season",
+    "expected": ["Cozy Chunky Knitted Sweater", "Fleece Hoodie", "Cozy Plain Scarf with Fringe"]
+  },
+  {
+    "query": "gift for the christmas event",
+    "expected": ["Cozy Chunky Knitted Sweater", "Cozy Plain Scarf with Fringe"]
+  },
+  {
+    "query": "products that make me smell good on Christmas Eve's",
+    "expected": ["Spiced Amber Perfume Elegance"]
+  },
+  {
+    "query": "Gold Layered Necklace",
+    "expected": ["Gold Layered Necklace", "Gold Chain With Letter Charm"]
+  },
+  {
+    "query": "Gold Chain With Letter Charm",
+    "expected": ["Gold Chain With Letter Charm", "Gold Layered Necklace"]
+  },
+  {
+    "query": "jewelry",
+    "expected": [
+      "Gold Layered Necklace",
+      "Gold Necklace With Sunburst Pendant",
+      "Gold Hoop Earrings",
+      "Gold Chain With Letter Charm",
+      "Elegant Wrist Watch"
+    ]
+  },
+  {
+    "query": "Gold accessories",
+    "expected": [
+      "Gold Chain With Letter Charm",
+      "Gold Hoop Earrings",
+      "Gold Layered Necklace",
+      "Gold Necklace With Sunburst Pendant"
+    ]
+  },
+  { "query": "Bags", "expected": ["Suede Bucket Bag With Fringe", "Elegant Cross Body Handbag"] },
+  { "query": "laptop", "expected": [] },
+  { "query": "smart tv", "expected": [] },
+  { "query": "iPhone", "expected": [] }
+]

@@ -35,7 +35,7 @@ async function ProductList({
   searchQuery: string;
   searchParams: PageProps["searchParams"];
 }) {
-  const { products, correctedQuery } = await getProducts(searchQuery, searchParams);
+  const { products, correctedQuery, searchFailed } = await getProducts(searchQuery, searchParams);
 
   // Same URL without the search term, so filters and sort stay applied.
   const resolvedParams = await searchParams;
@@ -87,6 +87,11 @@ async function ProductList({
           <div className={styles.searchNoFound}>
             <h3>No items found</h3>
             <p>We couldn&apos;t find any products matching your search term or active filters.</p>
+            {searchFailed && (
+              <p>
+                Our smart search is busy right now. Try a different word, or try again in a minute.
+              </p>
+            )}
           </div>
         ) : (
           <ProductCard products={products} layout="grid" />
