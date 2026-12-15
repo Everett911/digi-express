@@ -5,7 +5,7 @@ import { mapPriceGroupsToPrisma, PRICE_GROUPS, priceGroupToRange } from "@/lib/u
 import { searchProducts } from "../utils/productSearch";
 import { searchProductsByMeaning } from "../ai/embeddings";
 
-// Thrown when the paid meaning search fails (Genimi quota, timeout, bad key)
+// Thrown when the paid meaning search fails (Gemini quota, timeout, bad key)
 class MeaningSearchError extends Error {
   name = "MeaningSearchError";
 }
